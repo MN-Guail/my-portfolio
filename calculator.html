@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Position Size &amp; Risk Calculator - Mohammed Guail</title>
+    <meta name="description" content="Calculate lot size from account size, risk % and stop-loss for gold, Nasdaq, Dow Jones, U.S. oil and forex.">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #0f766e; --primary-light: #14b8a6; --accent: #f59e0b;
+            --dark: #0f172a; --text: #334155; --muted: #64748b; --light: #f8fafc;
+            --border: #e2e8f0; --red: #dc2626; --green: #059669;
+            --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Poppins', sans-serif; color: var(--text); background: var(--light); line-height: 1.6; min-height: 100vh; }
+        a { color: var(--primary); text-decoration: none; }
+
+        header { max-width: 1050px; margin: 0 auto; padding: 1.2rem 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+        .back { font-weight: 600; padding: 0.5rem 1rem; border-radius: 50px; background: #ccfbf1; transition: transform 0.3s var(--bounce); display: inline-block; }
+        .back:hover { transform: translateX(-4px); }
+        .brand { font-weight: 800; color: var(--dark); font-size: 1.2rem; }
+        .brand span { color: var(--accent); }
+
+        .intro { max-width: 1050px; margin: 0 auto; padding: 0.5rem 1.5rem 1.5rem; }
+        h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; color: var(--dark); line-height: 1.15; }
+        .intro p { max-width: 640px; margin-top: 0.5rem; }
+
+        .app { max-width: 1050px; margin: 0 auto; padding: 0 1.5rem 3rem; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+        .card { background: #fff; border-radius: 18px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); padding: 1.6rem; border: 1px solid var(--border); animation: rise 0.7s var(--bounce) both; }
+        .card + .card { animation-delay: 0.1s; }
+        .card h2 { font-size: 1.1rem; color: var(--dark); margin-bottom: 1rem; }
+
+        .markets { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.5rem; margin-bottom: 1.2rem; }
+        .market { border: 2px solid var(--border); background: var(--light); border-radius: 12px; padding: 0.55rem 0.4rem; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--text); transition: transform 0.25s var(--bounce), border-color 0.2s, background 0.2s; min-height: 44px; }
+        .market:hover { transform: translateY(-3px); }
+        .market.active { border-color: var(--primary); background: #f0fdfa; color: var(--primary); }
+
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--dark); margin-bottom: 0.9rem; }
+        label small { display: block; font-weight: 400; color: var(--muted); font-size: 0.75rem; }
+        input { width: 100%; margin-top: 0.3rem; padding: 0.7rem 0.85rem; font: inherit; font-size: 16px; border: 2px solid var(--border); border-radius: 10px; color: var(--dark); background: #fff; transition: border-color 0.2s, box-shadow 0.2s; }
+        input:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.15); }
+
+        .toggle { display: flex; background: var(--light); border-radius: 10px; padding: 4px; margin-bottom: 1rem; border: 1px solid var(--border); }
+        .toggle button { flex: 1; border: none; background: none; font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.55rem; border-radius: 8px; cursor: pointer; color: var(--muted); min-height: 40px; }
+        .toggle button.active { background: #fff; color: var(--primary); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+        .hidden { display: none; }
+
+        .result-main { text-align: center; padding: 1.2rem; border-radius: 14px; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: #fff; margin-bottom: 1.2rem; }
+        .result-main .label { font-size: 0.85rem; opacity: 0.9; }
+        .lots { font-size: clamp(2.6rem, 7vw, 3.6rem); font-weight: 800; line-height: 1.1; transition: transform 0.3s var(--bounce); display: inline-block; }
+        .lots.bump { transform: scale(1.08); }
+        .result-main .unit { font-size: 0.95rem; opacity: 0.9; }
+
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+        .stat { background: var(--light); border-radius: 12px; padding: 0.8rem; border: 1px solid var(--border); }
+        .stat .k { font-size: 0.75rem; color: var(--muted); font-weight: 500; }
+        .stat .v { font-size: 1.1rem; font-weight: 700; color: var(--dark); white-space: nowrap; }
+        .v.red { color: var(--red); } .v.green { color: var(--green); }
+
+        .meter { margin-top: 1.1rem; }
+        .meter .k { font-size: 0.8rem; color: var(--muted); display: flex; justify-content: space-between; }
+        .bar { height: 10px; background: var(--border); border-radius: 10px; overflow: hidden; margin-top: 0.3rem; }
+        .bar div { height: 100%; width: 0; border-radius: 10px; transition: width 0.5s var(--bounce), background 0.3s; }
+
+        .msg { margin-top: 1rem; font-size: 0.85rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: #fef3c7; color: #92400e; }
+        .msg:empty { display: none; }
+        .note { font-size: 0.78rem; color: var(--muted); margin-top: 1rem; }
+
+        .how { max-width: 1050px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+        .how .card { animation-delay: 0.2s; }
+        .formula { font-family: ui-monospace, Consolas, monospace; background: var(--dark); color: #a7f3d0; padding: 0.9rem 1rem; border-radius: 10px; overflow-x: auto; font-size: 0.85rem; margin: 0.6rem 0 0.8rem; }
+        .how li { margin-left: 1.2rem; margin-bottom: 0.3rem; }
+
+        footer { text-align: center; padding: 1.4rem; background: var(--dark); color: #cbd5e1; font-size: 0.9rem; }
+
+        @keyframes rise { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: none; } }
+        @media (max-width: 800px) { .app { grid-template-columns: 1fr; } }
+        @media (max-width: 420px) { .row, .stats { grid-template-columns: 1fr; } }
+        @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="index.html#projects" class="back">← Back to portfolio</a>
+        <span class="brand">Mohammed<span>.</span></span>
+    </header>
+
+    <section class="intro">
+        <h1>📐 Position Size &amp; Risk Calculator</h1>
+        <p>Enter your account size, how much you're willing to risk and your stop-loss.
+            The calculator tells you the lot size, so every trade risks the same fixed amount.</p>
+    </section>
+
+    <main class="app">
+        <!-- Inputs -->
+        <div class="card">
+            <h2>1. Choose a market</h2>
+            <div class="markets" id="markets"></div>
+
+            <h2>2. Your trade</h2>
+            <div class="row">
+                <label>Account balance ($)
+                    <input type="number" id="balance" value="10000" min="0" step="100">
+                </label>
+                <label>Risk per trade (%)
+                    <input type="number" id="riskPct" value="1" min="0" max="100" step="0.1">
+                </label>
+            </div>
+
+            <div class="toggle" role="group" aria-label="Stop-loss input mode">
+                <button type="button" id="modePrice" class="active">Entry &amp; stop price</button>
+                <button type="button" id="modeDist">Stop distance</button>
+            </div>
+
+            <div id="priceInputs" class="row">
+                <label>Entry price
+                    <input type="number" id="entry" step="any">
+                </label>
+                <label>Stop-loss price
+                    <input type="number" id="stop" step="any">
+                </label>
+            </div>
+            <div id="distInputs" class="hidden">
+                <label><span id="distLabel">Stop distance</span>
+                    <small>Distance from entry to stop, in price units</small>
+                    <input type="number" id="dist" step="any" min="0">
+                </label>
+            </div>
+
+            <div class="row">
+                <label>Take-profit price (optional)
+                    <input type="number" id="tp" step="any">
+                </label>
+                <label>$ per 1.0 move, per lot
+                    <small>Check your broker's contract specs</small>
+                    <input type="number" id="valuePerLot" step="any" min="0">
+                </label>
+            </div>
+        </div>
+
+        <!-- Results -->
+        <div class="card" aria-live="polite">
+            <div class="result-main">
+                <div class="label">Position size</div>
+                <div class="lots" id="lots">0.00</div>
+                <div class="unit">lots</div>
+            </div>
+            <div class="stats">
+                <div class="stat"><div class="k">Max risk</div><div class="v" id="riskAmt">$0</div></div>
+                <div class="stat"><div class="k">Actual risk (rounded lots)</div><div class="v red" id="actualRisk">$0</div></div>
+                <div class="stat"><div class="k">Stop distance</div><div class="v" id="distOut">–</div></div>
+                <div class="stat"><div class="k">Direction</div><div class="v" id="dir">–</div></div>
+                <div class="stat"><div class="k">Potential profit</div><div class="v green" id="profit">–</div></div>
+                <div class="stat"><div class="k">Reward : Risk</div><div class="v" id="rr">–</div></div>
+            </div>
+            <div class="meter">
+                <div class="k"><span>Risk level</span><span id="riskWord">–</span></div>
+                <div class="bar"><div id="riskBar"></div></div>
+            </div>
+            <div class="msg" id="msg"></div>
+            <p class="note">Contract values are common CFD defaults and differ between brokers. This is a
+                learning tool, not financial advice.</p>
+        </div>
+    </main>
+
+    <section class="how">
+        <div class="card">
+            <h2>🧠 How it works</h2>
+            <div class="formula">risk $ = balance × risk %<br>lots = risk $ ÷ (stop distance × $ per 1.0 move per lot)</div>
+            <ul>
+                <li>Lots are rounded <strong>down</strong> to 0.01, so you never risk more than you planned.</li>
+                <li>Direction (long/short) comes from whether the stop is below or above the entry.</li>
+                <li>Example: $10,000 account, 1% risk, gold stop $5 away → $100 ÷ (5 × $100) = <strong>0.20 lots</strong>.</li>
+            </ul>
+        </div>
+    </section>
+
+    <footer>Built by Mohammed Guail · HTML, CSS &amp; JavaScript</footer>
+
+    <script>
+    {
+        // Common CFD contract values: dollars gained/lost per 1.0 price move, per 1 lot.
+        const MARKETS = [
+            { id: 'xau', name: '🥇 Gold', label: 'XAU/USD', value: 100, unit: '$', example: [2650, 2645] },
+            { id: 'nas', name: '📊 Nasdaq', label: 'NAS100', value: 1, unit: 'pts', example: [21000, 20950] },
+            { id: 'us30', name: '🏛️ Dow', label: 'US30', value: 1, unit: 'pts', example: [44000, 43920] },
+            { id: 'oil', name: '🛢️ US Oil', label: 'WTI', value: 1000, unit: '$', example: [70.5, 70.0] },
+            { id: 'eur', name: '💶 EUR/USD', label: 'EUR/USD', value: 100000, unit: 'pips', pip: 0.0001, example: [1.0850, 1.0820] }
+        ];
+
+        const $ = id => document.getElementById(id);
+        const money = n => '$' + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        let market = MARKETS[0];
+        let mode = 'price';
+
+        // Build market buttons
+        $('markets').innerHTML = MARKETS.map(m =>
+            `<button type="button" class="market" data-id="${m.id}">${m.name}</button>`).join('');
+
+        function selectMarket(id) {
+            market = MARKETS.find(m => m.id === id);
+            document.querySelectorAll('.market').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+            $('valuePerLot').value = market.value;
+            $('entry').value = market.example[0];
+            $('stop').value = market.example[1];
+            $('tp').value = '';
+            $('dist').value = Math.abs(market.example[0] - market.example[1]).toFixed(market.pip ? 4 : 2);
+            $('distLabel').textContent = `Stop distance (${market.label})`;
+            calc();
+        }
+
+        function setMode(m) {
+            mode = m;
+            $('modePrice').classList.toggle('active', m === 'price');
+            $('modeDist').classList.toggle('active', m === 'dist');
+            $('priceInputs').classList.toggle('hidden', m !== 'price');
+            $('distInputs').classList.toggle('hidden', m !== 'dist');
+            calc();
+        }
+
+        function formatDist(d) {
+            if (market.pip) return (d / market.pip).toFixed(1) + ' pips';
+            return market.unit === 'pts' ? d.toFixed(2) + ' pts' : '$' + d.toFixed(2);
+        }
+
+        function calc() {
+            const balance = parseFloat($('balance').value) || 0;
+            const riskPct = parseFloat($('riskPct').value) || 0;
+            const valuePerLot = parseFloat($('valuePerLot').value) || 0;
+            const entry = parseFloat($('entry').value);
+            const stop = parseFloat($('stop').value);
+            const tp = parseFloat($('tp').value);
+            let msg = '';
+
+            let dist = mode === 'price' ? Math.abs(entry - stop) : parseFloat($('dist').value);
+            const riskAmt = balance * riskPct / 100;
+
+            let lots = 0;
+            if (dist > 0 && valuePerLot > 0) lots = Math.floor((riskAmt / (dist * valuePerLot)) * 100 + 1e-9) / 100;
+            else msg = 'Enter a stop-loss that is different from your entry.';
+
+            const actualRisk = lots * dist * valuePerLot;
+
+            // Direction and reward:risk (price mode only)
+            let dir = '–', profit = '–', rr = '–';
+            if (mode === 'price' && entry && stop && entry !== stop) {
+                const long = stop < entry;
+                dir = long ? '🟢 Long' : '🔴 Short';
+                if (!isNaN(tp)) {
+                    const reward = long ? tp - entry : entry - tp;
+                    if (reward > 0) {
+                        profit = money(lots * reward * valuePerLot);
+                        rr = (reward / dist).toFixed(2) + ' : 1';
+                    } else msg = 'Take-profit is on the wrong side of your entry for this direction.';
+                }
+            }
+            if (lots === 0 && dist > 0 && riskAmt > 0) msg = 'Stop is too wide for this risk: size rounds to 0. Use a tighter stop or a higher risk %.';
+            if (riskPct > 5) msg = msg || '⚠️ Risking more than 5% per trade can wipe out an account quickly.';
+
+            // Output
+            const lotsEl = $('lots');
+            lotsEl.textContent = lots.toFixed(2);
+            lotsEl.classList.add('bump');
+            setTimeout(() => lotsEl.classList.remove('bump'), 200);
+            $('riskAmt').textContent = money(riskAmt);
+            $('actualRisk').textContent = money(actualRisk);
+            $('distOut').textContent = dist > 0 ? formatDist(dist) : '–';
+            $('dir').textContent = dir;
+            $('profit').textContent = profit;
+            $('rr').textContent = rr;
+            $('msg').textContent = msg;
+
+            // Risk meter: 0–5% scale
+            const pct = Math.min(riskPct / 5 * 100, 100);
+            const bar = $('riskBar');
+            bar.style.width = pct + '%';
+            const level = riskPct <= 1 ? ['Conservative 😌', '#059669'] : riskPct <= 2 ? ['Moderate 🙂', '#f59e0b'] : ['Aggressive 😬', '#dc2626'];
+            bar.style.background = level[1];
+            $('riskWord').textContent = riskPct > 0 ? level[0] : '–';
+        }
+
+        // Events
+        document.querySelectorAll('.market').forEach(b => b.addEventListener('click', () => selectMarket(b.dataset.id)));
+        $('modePrice').addEventListener('click', () => setMode('price'));
+        $('modeDist').addEventListener('click', () => setMode('dist'));
+        document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+
+        selectMarket('xau');
+    }
+    </script>
+</body>
+</html>
